@@ -17,12 +17,14 @@ import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
 import testCaseRoutes from './routes/testCases.js';
 import gameRoutes from './routes/game.js';
+import adminRoutes from './routes/admin.js';
 
 // 使用路由
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/testcases', testCaseRoutes);
 app.use('/api/game', gameRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 健康检查端点
 app.get('/api/health', (req, res) => {

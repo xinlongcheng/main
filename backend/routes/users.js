@@ -41,7 +41,7 @@ router.post('/create', requireAdmin, [
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 6 }),
   body('username').trim().isLength({ min: 2 }),
-  body('role').isIn(['user', 'admin'])
+  body('role').isIn(['user', 'admin', 'buyer']) // 添加'buyer'角色
 ], async (req, res) => {
   try {
     const errors = validationResult(req);

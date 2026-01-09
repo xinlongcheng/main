@@ -181,7 +181,7 @@ const Login: React.FC = () => {
         {/* 游戏化提示 */}
         <div className="text-center">
           <p className="text-sm text-secondary-500">
-            登录后即可体验游戏化的测试用例管理平台
+            登录后即可体验商城化的测试用例管理平台
           </p>
         </div>
       </div>

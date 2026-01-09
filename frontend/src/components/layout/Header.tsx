@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { useCart } from '../../contexts/CartContext'
 import { 
   Menu, 
   X, 
@@ -8,22 +9,35 @@ import {
   LogOut, 
   Settings, 
   Trophy, 
-  TestTube,
   Gamepad2,
-  BarChart3
+  BarChart3,
+  Shield,
+  ShoppingCart,
+  Package,
+  Store,
+  FileText,
+  Users
 } from 'lucide-react'
 
 const Header: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { user, logout } = useAuth()
+  const { getItemCount } = useCart()
   const location = useLocation()
   const navigate = useNavigate()
 
   const navigation = [
     { name: '仪表板', href: '/', icon: BarChart3 },
-    { name: '测试用例', href: '/test-cases', icon: TestTube },
-    { name: '游戏中心', href: '/game-center', icon: Gamepad2 },
+    { name: '测试用例', href: '/test-cases', icon: FileText },
+    { name: '用户管理', href: '/users', icon: Users },
+    { name: '电商中心', href: '/ecommerce', icon: ShoppingCart },
     { name: '排行榜', href: '/leaderboard', icon: Trophy },
+    { name: '测试工具商店', href: '/ecommerce/products', icon: Store },
+  ]
+
+  const adminNavigation = [
+    { name: '管理员面板', href: '/admin', icon: Shield },
+    { name: '用户管理', href: '/admin/users', icon: User },
   ]
 
   const handleLogout = () => {
@@ -33,6 +47,10 @@ const Header: React.FC = () => {
 
   const isActive = (path: string) => {
     return location.pathname === path
+  }
+
+  const isEcommerceActive = () => {
+    return location.pathname.startsWith('/ecommerce')
   }
 
   return (
@@ -55,6 +73,28 @@ const Header: React.FC = () => {
           <nav className="hidden md:flex items-center space-x-8">
             {navigation.map((item) => {
               const Icon = item.icon
+              const isCurrentActive = item.href === '/ecommerce/products' ? isEcommerceActive() : isActive(item.href)
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={`
+                    flex items-center space-x-1 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200
+                    ${isCurrentActive 
+                      ? 'bg-primary-100 text-primary-700' 
+                      : 'text-secondary-600 hover:text-primary-600 hover:bg-secondary-50'
+                    }
+                  `}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.name}</span>
+                </Link>
+              )
+            })}
+            
+            {/* 管理员导航 */}
+            {user?.role === 'admin' && adminNavigation.map((item) => {
+              const Icon = item.icon
               return (
                 <Link
                   key={item.name}
@@ -62,8 +102,8 @@ const Header: React.FC = () => {
                   className={`
                     flex items-center space-x-1 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200
                     ${isActive(item.href) 
-                      ? 'bg-primary-100 text-primary-700' 
-                      : 'text-secondary-600 hover:text-primary-600 hover:bg-secondary-50'
+                      ? 'bg-warning-100 text-warning-700' 
+                      : 'text-warning-600 hover:text-warning-700 hover:bg-warning-50'
                     }
                   `}
                 >
@@ -77,13 +117,36 @@ const Header: React.FC = () => {
           {/* 用户菜单 - 桌面 */}
           {user ? (
             <div className="hidden md:flex items-center space-x-4">
+              {/* 购物车和订单快捷入口 */}
+              <div className="flex items-center space-x-2">
+                <Link
+                  to="/ecommerce/cart"
+                  className="p-2 rounded-lg hover:bg-secondary-100 transition-colors relative"
+                >
+                  <ShoppingCart className="w-5 h-5 text-secondary-600" />
+                  {getItemCount() > 0 && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary-500 text-white text-xs rounded-full flex items-center justify-center">
+                      {getItemCount()}
+                    </span>
+                  )}
+                </Link>
+                <Link
+                  to="/ecommerce/orders"
+                  className="p-2 rounded-lg hover:bg-secondary-100 transition-colors"
+                >
+                  <Package className="w-5 h-5 text-secondary-600" />
+                </Link>
+              </div>
+              
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-full flex items-center justify-center">
                   <User className="w-4 h-4 text-white" />
                 </div>
                 <div className="text-sm">
                   <div className="font-medium text-secondary-900">{user.username}</div>
-                  <div className="text-secondary-500">{user.role === 'admin' ? '管理员' : '用户'}</div>
+                  <div className={`${user.role === 'admin' ? 'text-warning-600' : 'text-secondary-500'}`}>
+                    {user.role === 'admin' ? '管理员' : '用户'}
+                  </div>
                 </div>
               </div>
               
@@ -99,6 +162,22 @@ const Header: React.FC = () => {
                     <User className="w-4 h-4" />
                     <span>个人资料</span>
                   </Link>
+                  <Link
+                    to="/ecommerce/orders"
+                    className="flex items-center space-x-2 px-4 py-3 text-sm text-secondary-700 hover:bg-secondary-50"
+                  >
+                    <Package className="w-4 h-4" />
+                    <span>我的订单</span>
+                  </Link>
+                  {user.role === 'admin' && (
+                    <Link
+                      to="/admin"
+                      className="flex items-center space-x-2 px-4 py-3 text-sm text-warning-700 hover:bg-warning-50"
+                    >
+                      <Shield className="w-4 h-4" />
+                      <span>管理员面板</span>
+                    </Link>
+                  )}
                   <button
                     onClick={handleLogout}
                     className="flex items-center space-x-2 w-full px-4 py-3 text-sm text-danger-600 hover:bg-danger-50 rounded-b-lg"
@@ -145,6 +224,7 @@ const Header: React.FC = () => {
             <div className="space-y-2">
               {navigation.map((item) => {
                 const Icon = item.icon
+                const isCurrentActive = item.href === '/ecommerce/products' ? isEcommerceActive() : isActive(item.href)
                 return (
                   <Link
                     key={item.name}
@@ -152,7 +232,7 @@ const Header: React.FC = () => {
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={`
                       flex items-center space-x-3 px-3 py-2 rounded-lg text-base font-medium transition-all duration-200
-                      ${isActive(item.href) 
+                      ${isCurrentActive 
                         ? 'bg-primary-100 text-primary-700' 
                         : 'text-secondary-600 hover:text-primary-600 hover:bg-secondary-50'
                       }
@@ -163,6 +243,32 @@ const Header: React.FC = () => {
                   </Link>
                 )
               })}
+              
+              {/* 移动端管理员导航 */}
+              {user?.role === 'admin' && (
+                <div className="border-t border-warning-200 pt-2 mt-2">
+                  {adminNavigation.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <Link
+                        key={item.name}
+                        to={item.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`
+                          flex items-center space-x-3 px-3 py-2 rounded-lg text-base font-medium transition-all duration-200
+                          ${isActive(item.href) 
+                            ? 'bg-warning-100 text-warning-700' 
+                            : 'text-warning-600 hover:text-warning-700 hover:bg-warning-50'
+                          }
+                        `}
+                      >
+                        <Icon className="w-5 h-5" />
+                        <span>{item.name}</span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
               
               {user ? (
                 <>
@@ -175,6 +281,22 @@ const Header: React.FC = () => {
                       <User className="w-5 h-5" />
                       <span>个人资料</span>
                     </Link>
+                    <Link
+                      to="/ecommerce/cart"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center space-x-3 px-3 py-2 rounded-lg text-base font-medium text-secondary-600 hover:text-primary-600 hover:bg-secondary-50"
+                    >
+                      <ShoppingCart className="w-5 h-5" />
+                      <span>购物车 ({getItemCount()})</span>
+                    </Link>
+                    <Link
+                      to="/ecommerce/orders"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center space-x-3 px-3 py-2 rounded-lg text-base font-medium text-secondary-600 hover:text-primary-600 hover:bg-secondary-50"
+                    >
+                      <Package className="w-5 h-5" />
+                      <span>我的订单</span>
+                    </Link>
                     <button
                       onClick={() => {
                         handleLogout()
@@ -186,23 +308,20 @@ const Header: React.FC = () => {
                       <span>退出登录</span>
                     </button>
                   </div>
-                  <div className="px-3 py-2 text-sm text-secondary-500">
-                    欢迎，{user.username}
-                  </div>
                 </>
               ) : (
-                <div className="border-t border-secondary-200 pt-2 mt-2 space-y-2">
+                <div className="border-t border-secondary-200 pt-2 mt-2">
                   <Link
                     to="/login"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="block w-full text-center btn-outline"
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-secondary-600 hover:text-primary-600 hover:bg-secondary-50"
                   >
                     登录
                   </Link>
                   <Link
                     to="/register"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="block w-full text-center btn-primary"
+                    className="block px-3 py-2 rounded-lg text-base font-medium text-primary-600 hover:bg-primary-50"
                   >
                     注册
                   </Link>

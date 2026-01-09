@@ -104,7 +104,7 @@ const Register: React.FC = () => {
             加入测试大师
           </h2>
           <p className="mt-2 text-secondary-600">
-            创建您的账户，开始游戏化测试之旅
+            创建您的账户，开始商城化测试之旅
           </p>
         </div>
 
@@ -271,7 +271,7 @@ const Register: React.FC = () => {
         <div className="bg-primary-50/50 rounded-xl p-6 border border-primary-200">
           <div className="flex items-center space-x-3 mb-3">
             <CheckCircle className="w-5 h-5 text-primary-600" />
-            <h3 className="font-semibold text-primary-900">游戏化测试体验</h3>
+            <h3 className="font-semibold text-primary-900">商城化测试体验</h3>
           </div>
           <ul className="space-y-2 text-sm text-primary-700">
             <li>• 通过游戏方式管理测试用例</li>

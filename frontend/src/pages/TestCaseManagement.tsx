@@ -12,8 +12,12 @@ import {
   Users,
   Calendar,
   Download,
-  Upload
+  Upload,
+  AlertCircle,
+  CheckSquare,
+  XCircle
 } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 interface TestCase {
   id: string
@@ -33,6 +37,12 @@ interface TestCase {
   executionCount: number
   successRate: number
   assignedTo?: string
+  testResults?: Array<{
+    executedBy: string
+    result: 'passed' | 'failed' | 'blocked' | 'skipped'
+    notes?: string
+    executedAt: Date
+  }>
 }
 
 interface TestCaseFilter {
@@ -44,6 +54,7 @@ interface TestCaseFilter {
 }
 
 const TestCaseManagement: React.FC = () => {
+  const { user } = useAuth()
   const [testCases, setTestCases] = useState<TestCase[]>([])
   const [filteredTestCases, setFilteredTestCases] = useState<TestCase[]>([])
   const [searchQuery, setSearchQuery] = useState('')
@@ -55,157 +66,163 @@ const TestCaseManagement: React.FC = () => {
     assignedTo: 'all'
   })
   const [isLoading, setIsLoading] = useState(true)
-  const [, setEditingTestCase] = useState<TestCase | null>(null)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list')
-  const [, setShowCreateModal] = useState(false)
+  const [showExecuteModal, setShowExecuteModal] = useState(false)
+  const [executingTestCase, setExecutingTestCase] = useState<TestCase | null>(null)
+  const [executeResult, setExecuteResult] = useState<'passed' | 'failed' | 'blocked' | 'skipped'>('passed')
+  const [executeNotes, setExecuteNotes] = useState('')
 
-  // 模拟测试用例数据
-  const mockTestCases: TestCase[] = [
-    {
-      id: '1',
-      title: '用户登录功能测试',
-      description: '验证用户能够成功登录系统',
-      category: '认证授权',
-      priority: 'high',
-      status: 'active',
-      steps: [
-        '打开登录页面',
-        '输入有效用户名和密码',
-        '点击登录按钮',
-        '验证跳转到首页'
-      ],
-      expectedResult: '用户成功登录并跳转到首页',
-      tags: ['登录', '认证', 'UI'],
-      createdBy: '管理员',
-      createdAt: new Date('2024-01-15'),
-      updatedAt: new Date('2024-01-20'),
-      lastExecuted: new Date('2024-01-25'),
-      executionCount: 15,
-      successRate: 93,
-      assignedTo: '测试员A'
-    },
-    {
-      id: '2',
-      title: '用户注册流程验证',
-      description: '验证新用户注册流程的完整性',
-      category: '用户管理',
-      priority: 'high',
-      status: 'active',
-      steps: [
-        '访问注册页面',
-        '填写所有必填字段',
-        '提交注册表单',
-        '验证邮箱确认链接'
-      ],
-      expectedResult: '用户成功注册并收到确认邮件',
-      tags: ['注册', '用户', '邮件'],
-      createdBy: '管理员',
-      createdAt: new Date('2024-01-10'),
-      updatedAt: new Date('2024-01-18'),
-      lastExecuted: new Date('2024-01-24'),
-      executionCount: 12,
-      successRate: 92,
-      assignedTo: '测试员B'
-    },
-    {
-      id: '3',
-      title: '密码重置功能测试',
-      description: '验证用户忘记密码时的重置流程',
-      category: '认证授权',
-      priority: 'medium',
-      status: 'completed',
-      steps: [
-        '点击"忘记密码"链接',
-        '输入注册邮箱',
-        '点击发送重置链接',
-        '验证重置邮件内容'
-      ],
-      expectedResult: '用户收到密码重置邮件并能成功重置密码',
-      tags: ['密码', '重置', '邮件'],
-      createdBy: '测试员C',
-      createdAt: new Date('2024-01-05'),
-      updatedAt: new Date('2024-01-22'),
-      lastExecuted: new Date('2024-01-23'),
-      executionCount: 8,
-      successRate: 100,
-      assignedTo: '测试员A'
-    },
-    {
-      id: '4',
-      title: '游戏分数计算验证',
-      description: '验证游戏过程中分数计算的准确性',
-      category: '游戏逻辑',
-      priority: 'critical',
-      status: 'active',
-      steps: [
-        '开始游戏',
-        '完成测试用例',
-        '验证分数计算公式',
-        '检查排行榜更新'
-      ],
-      expectedResult: '分数计算准确，排行榜正确更新',
-      tags: ['游戏', '分数', '逻辑'],
-      createdBy: '开发员A',
-      createdAt: new Date('2024-01-12'),
-      updatedAt: new Date('2024-01-21'),
-      executionCount: 0,
-      successRate: 0
-    },
-    {
-      id: '5',
-      title: '响应式布局测试',
-      description: '验证网站在不同设备上的显示效果',
-      category: 'UI/UX',
-      priority: 'medium',
-      status: 'draft',
-      steps: [
-        '在桌面设备上测试',
-        '在平板设备上测试',
-        '在手机设备上测试',
-        '验证布局适配性'
-      ],
-      expectedResult: '网站在所有设备上正常显示',
-      tags: ['响应式', 'UI', '移动端'],
-      createdBy: '设计师A',
-      createdAt: new Date('2024-01-08'),
-      updatedAt: new Date('2024-01-08'),
-      executionCount: 0,
-      successRate: 0
-    },
-    // 添加更多测试用例
-    ...Array.from({ length: 15 }, (_, i) => ({
-      id: `${i + 6}`,
-      title: `测试用例 ${i + 6}`,
-      description: `这是第 ${i + 6} 个测试用例的描述`,
-      category: ['认证授权', '用户管理', '游戏逻辑', 'UI/UX', '性能测试'][i % 5],
-      priority: ['low', 'medium', 'high', 'critical'][i % 4] as any,
-      status: ['draft', 'active', 'completed', 'archived'][i % 4] as any,
-      steps: [`步骤1`, `步骤2`, `步骤3`],
-      expectedResult: '预期结果描述',
-      tags: [`标签${i + 1}`, `标签${i + 2}`],
-      createdBy: ['管理员', '测试员A', '测试员B', '开发员A'][i % 4],
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * (i + 1)),
-      updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * (i % 3)),
-      lastExecuted: i % 3 === 0 ? new Date(Date.now() - 1000 * 60 * 60 * 24 * (i % 5)) : undefined,
-      executionCount: i % 3,
-      successRate: i % 3 === 0 ? 100 : 75,
-      assignedTo: i % 2 === 0 ? ['测试员A', '测试员B', '测试员C'][i % 3] : undefined
-    }))
-  ]
+  // 获取测试用例数据
+  const fetchTestCases = async () => {
+    try {
+      const token = localStorage.getItem('token')
+      const response = await fetch('http://localhost:5000/api/testcases', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        setTestCases(data.testCases || [])
+        setFilteredTestCases(data.testCases || [])
+      } else {
+        // 如果API调用失败，使用模拟数据
+        console.error('获取测试用例失败，使用模拟数据')
+        loadMockData()
+      }
+    } catch (error) {
+      console.error('获取测试用例错误:', error)
+      loadMockData()
+    }
+  }
 
-  const categories = ['all', '认证授权', '用户管理', '游戏逻辑', 'UI/UX', '性能测试', '安全测试']
-  const priorities = ['all', 'low', 'medium', 'high', 'critical']
-  const statuses = ['all', 'draft', 'active', 'completed', 'archived']
-  const assignedUsers = ['all', '测试员A', '测试员B', '测试员C', '未分配']
-  const allTags = Array.from(new Set(mockTestCases.flatMap(tc => tc.tags)))
+  // 模拟数据
+  const loadMockData = () => {
+    const mockTestCases: TestCase[] = [
+      {
+        id: '1',
+        title: '用户登录功能测试',
+        description: '验证用户能够成功登录系统',
+        category: '认证授权',
+        priority: 'high',
+        status: 'active',
+        steps: [
+          '打开登录页面',
+          '输入有效用户名和密码',
+          '点击登录按钮',
+          '验证跳转到首页'
+        ],
+        expectedResult: '用户成功登录并跳转到首页',
+        tags: ['登录', '认证', 'UI'],
+        createdBy: '管理员',
+        createdAt: new Date('2024-01-15'),
+        updatedAt: new Date('2024-01-20'),
+        lastExecuted: new Date('2024-01-25'),
+        executionCount: 15,
+        successRate: 93,
+        assignedTo: '测试员A'
+      },
+      {
+        id: '2',
+        title: '用户注册流程验证',
+        description: '验证新用户注册流程的完整性',
+        category: '用户管理',
+        priority: 'high',
+        status: 'active',
+        steps: [
+          '访问注册页面',
+          '填写所有必填字段',
+          '提交注册表单',
+          '验证邮箱确认链接'
+        ],
+        expectedResult: '用户成功注册并收到确认邮件',
+        tags: ['注册', '用户', '邮件'],
+        createdBy: '管理员',
+        createdAt: new Date('2024-01-10'),
+        updatedAt: new Date('2024-01-18'),
+        lastExecuted: new Date('2024-01-24'),
+        executionCount: 12,
+        successRate: 92,
+        assignedTo: '测试员B'
+      },
+      {
+        id: '3',
+        title: '密码重置功能测试',
+        description: '验证用户忘记密码时的重置流程',
+        category: '认证授权',
+        priority: 'medium',
+        status: 'completed',
+        steps: [
+          '点击"忘记密码"链接',
+          '输入注册邮箱',
+          '点击发送重置链接',
+          '验证重置邮件内容'
+        ],
+        expectedResult: '用户收到密码重置邮件并能成功重置密码',
+        tags: ['密码', '重置', '邮件'],
+        createdBy: '测试员C',
+        createdAt: new Date('2024-01-05'),
+        updatedAt: new Date('2024-01-22'),
+        lastExecuted: new Date('2024-01-23'),
+        executionCount: 8,
+        successRate: 100,
+        assignedTo: '测试员A'
+      },
+      {
+        id: '4',
+        title: '商城订单计算验证',
+        description: '验证下单过程中的订单数量',
+        category: '订单逻辑',
+        priority: 'critical',
+        status: 'active',
+        steps: [
+          '开始下单',
+          '完成测试用例',
+          '验证订单数量',
+          '检查排行榜更新'
+        ],
+        expectedResult: '分数计算准确，排行榜正确更新',
+        tags: ['订单', '分数', '逻辑'],
+        createdBy: '开发员A',
+        createdAt: new Date('2024-01-12'),
+        updatedAt: new Date('2024-01-21'),
+        executionCount: 0,
+        successRate: 0
+      },
+      {
+        id: '5',
+        title: '响应式布局测试',
+        description: '验证网站在不同设备上的显示效果',
+        category: 'UI/UX',
+        priority: 'medium',
+        status: 'draft',
+        steps: [
+          '在桌面设备上测试',
+          '在平板设备上测试',
+          '在手机设备上测试',
+          '验证布局适配性'
+        ],
+        expectedResult: '网站在所有设备上正常显示',
+        tags: ['响应式', 'UI', '移动端'],
+        createdBy: '设计师A',
+        createdAt: new Date('2024-01-08'),
+        updatedAt: new Date('2024-01-08'),
+        executionCount: 0,
+        successRate: 0
+      }
+    ]
+    
+    setTestCases(mockTestCases)
+    setFilteredTestCases(mockTestCases)
+  }
 
   useEffect(() => {
-    // 模拟加载数据
     const loadTestCases = async () => {
       setIsLoading(true)
       await new Promise(resolve => setTimeout(resolve, 800))
-      setTestCases(mockTestCases)
-      setFilteredTestCases(mockTestCases)
+      await fetchTestCases()
       setIsLoading(false)
     }
     
@@ -278,24 +295,119 @@ const TestCaseManagement: React.FC = () => {
     }
   }
 
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('zh-CN')
+  const formatDate = (date: Date | string | undefined | null) => {
+    if (!date) return '从未执行';
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(dateObj.getTime())) return '无效日期';
+    return dateObj.toLocaleDateString('zh-CN');
   }
 
-  const handleExecuteTestCase = (testCaseId: string) => {
-    // 模拟执行测试用例
-    const updatedTestCases = testCases.map(tc => {
-      if (tc.id === testCaseId) {
-        return {
-          ...tc,
-          lastExecuted: new Date(),
-          executionCount: tc.executionCount + 1,
-          successRate: Math.min(100, tc.successRate + (Math.random() > 0.2 ? 5 : -5))
-        }
+  const handleExecuteTestCase = (testCase: TestCase) => {
+    setExecutingTestCase(testCase)
+    setShowExecuteModal(true)
+  }
+
+  const submitTestResult = async () => {
+    if (!executingTestCase) return
+
+    try {
+      const token = localStorage.getItem('token')
+      const response = await fetch(`http://localhost:5000/api/testcases/${executingTestCase.id}/results`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          result: executeResult,
+          notes: executeNotes
+        })
+      })
+
+      if (response.ok) {
+        // 刷新测试用例列表
+        await fetchTestCases()
+        setShowExecuteModal(false)
+        setExecutingTestCase(null)
+        setExecuteResult('passed')
+        setExecuteNotes('')
+      } else {
+        // 如果API调用失败，使用本地更新
+        const updatedTestCases = testCases.map(tc => {
+          if (tc.id === executingTestCase.id) {
+            return {
+              ...tc,
+              lastExecuted: new Date(),
+              executionCount: tc.executionCount + 1,
+              successRate: Math.min(100, tc.successRate + (executeResult === 'passed' ? 5 : -5)),
+              testResults: [
+                ...(tc.testResults || []),
+                {
+                  executedBy: user?.username || '当前用户',
+                  result: executeResult,
+                  notes: executeNotes,
+                  executedAt: new Date()
+                }
+              ]
+            }
+          }
+          return tc
+        })
+        setTestCases(updatedTestCases)
+        setShowExecuteModal(false)
+        setExecutingTestCase(null)
+        setExecuteResult('passed')
+        setExecuteNotes('')
       }
-      return tc
-    })
-    setTestCases(updatedTestCases)
+    } catch (error) {
+      console.error('提交测试结果错误:', error)
+      // 使用本地更新
+      const updatedTestCases = testCases.map(tc => {
+        if (tc.id === executingTestCase.id) {
+          return {
+            ...tc,
+            lastExecuted: new Date(),
+            executionCount: tc.executionCount + 1,
+            successRate: Math.min(100, tc.successRate + (executeResult === 'passed' ? 5 : -5)),
+            testResults: [
+              ...(tc.testResults || []),
+              {
+                executedBy: user?.username || '当前用户',
+                result: executeResult,
+                notes: executeNotes,
+                executedAt: new Date()
+              }
+            ]
+          }
+        }
+        return tc
+      })
+      setTestCases(updatedTestCases)
+      setShowExecuteModal(false)
+      setExecutingTestCase(null)
+      setExecuteResult('passed')
+      setExecuteNotes('')
+    }
+  }
+
+  const getResultIcon = (result: string) => {
+    switch (result) {
+      case 'passed': return <CheckSquare className="w-4 h-4 text-success-500" />
+      case 'failed': return <XCircle className="w-4 h-4 text-danger-500" />
+      case 'blocked': return <AlertCircle className="w-4 h-4 text-warning-500" />
+      case 'skipped': return <Clock className="w-4 h-4 text-secondary-500" />
+      default: return <AlertCircle className="w-4 h-4 text-secondary-500" />
+    }
+  }
+
+  const getResultColor = (result: string) => {
+    switch (result) {
+      case 'passed': return 'text-success-600 bg-success-50'
+      case 'failed': return 'text-danger-600 bg-danger-50'
+      case 'blocked': return 'text-warning-600 bg-warning-50'
+      case 'skipped': return 'text-secondary-600 bg-secondary-50'
+      default: return 'text-secondary-600 bg-secondary-50'
+    }
   }
 
   const handleDeleteTestCase = (testCaseId: string) => {
@@ -331,13 +443,11 @@ const TestCaseManagement: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-8">
           <div>
             <h1 className="text-4xl font-bold text-secondary-900 mb-2">测试用例管理</h1>
-            <p className="text-xl text-secondary-600">
-              管理和执行游戏化测试用例
-            </p>
+            <p className="text-xl text-secondary-600">管理和执行商城化测试用例</p>
           </div>
           
           <button 
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => console.log('创建新测试用例')}
             className="mt-4 lg:mt-0 bg-gradient-to-r from-primary-500 to-secondary-500 text-white px-6 py-3 rounded-xl font-medium hover:from-primary-600 hover:to-secondary-600 transition-all flex items-center space-x-2"
           >
             <Plus className="w-5 h-5" />
@@ -407,10 +517,10 @@ const TestCaseManagement: React.FC = () => {
                 placeholder="搜索测试用例..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-3 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
-
+            
             {/* 视图切换 */}
             <div className="flex items-center space-x-4">
               <div className="flex bg-secondary-100 rounded-xl p-1">
@@ -435,240 +545,332 @@ const TestCaseManagement: React.FC = () => {
                   网格视图
                 </button>
               </div>
+              
+              <button className="p-2 text-secondary-600 hover:text-secondary-900 transition-colors">
+                <Download className="w-5 h-5" />
+              </button>
+              <button className="p-2 text-secondary-600 hover:text-secondary-900 transition-colors">
+                <Upload className="w-5 h-5" />
+              </button>
             </div>
           </div>
-
-          {/* 筛选器行 */}
+          
+          {/* 筛选器 */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mt-4">
-            <div>
-              <label className="block text-sm font-medium text-secondary-700 mb-1">分类</label>
-              <select 
-                value={filters.category}
-                onChange={(e) => setFilters({...filters, category: e.target.value})}
-                className="w-full border border-secondary-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                {categories.map(cat => (
-                  <option key={cat} value={cat}>
-                    {cat === 'all' ? '全部分类' : cat}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={filters.category}
+              onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+              className="p-3 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">所有分类</option>
+              <option value="认证授权">认证授权</option>
+              <option value="用户管理">用户管理</option>
+              <option value="游戏逻辑">游戏逻辑</option>
+              <option value="UI/UX">UI/UX</option>
+              <option value="性能测试">性能测试</option>
+            </select>
             
-            <div>
-              <label className="block text-sm font-medium text-secondary-700 mb-1">优先级</label>
-              <select 
-                value={filters.priority}
-                onChange={(e) => setFilters({...filters, priority: e.target.value})}
-                className="w-full border border-secondary-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                {priorities.map(pri => (
-                  <option key={pri} value={pri}>
-                    {pri === 'all' ? '全部优先级' : pri}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={filters.priority}
+              onChange={(e) => setFilters({ ...filters, priority: e.target.value })}
+              className="p-3 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">所有优先级</option>
+              <option value="low">低</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+              <option value="critical">严重</option>
+            </select>
             
-            <div>
-              <label className="block text-sm font-medium text-secondary-700 mb-1">状态</label>
-              <select 
-                value={filters.status}
-                onChange={(e) => setFilters({...filters, status: e.target.value})}
-                className="w-full border border-secondary-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                {statuses.map(status => (
-                  <option key={status} value={status}>
-                    {status === 'all' ? '全部状态' : status}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={filters.status}
+              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              className="p-3 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">所有状态</option>
+              <option value="draft">草稿</option>
+              <option value="active">活跃</option>
+              <option value="completed">已完成</option>
+              <option value="archived">已归档</option>
+            </select>
             
-            <div>
-              <label className="block text-sm font-medium text-secondary-700 mb-1">分配</label>
-              <select 
-                value={filters.assignedTo}
-                onChange={(e) => setFilters({...filters, assignedTo: e.target.value})}
-                className="w-full border border-secondary-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                {assignedUsers.map(user => (
-                  <option key={user} value={user}>
-                    {user === 'all' ? '全部分配' : user}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={filters.assignedTo}
+              onChange={(e) => setFilters({ ...filters, assignedTo: e.target.value })}
+              className="p-3 border border-secondary-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">所有负责人</option>
+              <option value="测试员A">测试员A</option>
+              <option value="测试员B">测试员B</option>
+              <option value="测试员C">测试员C</option>
+              <option value="未分配">未分配</option>
+            </select>
             
-            <div>
-              <label className="block text-sm font-medium text-secondary-700 mb-1">标签</label>
-              <select 
-                multiple
-                value={filters.tags}
-                onChange={(e) => {
-                  const selected = Array.from(e.target.selectedOptions, option => option.value)
-                  setFilters({...filters, tags: selected})
-                }}
-                className="w-full border border-secondary-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent h-20"
+            <div className="flex space-x-2">
+              <button className="px-4 py-3 bg-primary-500 text-white rounded-xl hover:bg-primary-600 transition-colors">
+                应用筛选
+              </button>
+              <button 
+                onClick={() => setFilters({
+                  category: 'all',
+                  priority: 'all',
+                  status: 'all',
+                  tags: [],
+                  assignedTo: 'all'
+                })}
+                className="px-4 py-3 border border-secondary-300 text-secondary-700 rounded-xl hover:bg-secondary-50 transition-colors"
               >
-                {allTags.map(tag => (
-                  <option key={tag} value={tag}>{tag}</option>
-                ))}
-              </select>
+                重置
+              </button>
             </div>
           </div>
         </div>
 
         {/* 测试用例列表 */}
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-secondary-200 shadow-sm overflow-hidden">
-          {filteredTestCases.length === 0 ? (
-            <div className="text-center py-12">
-              <BarChart3 className="w-16 h-16 text-secondary-300 mx-auto mb-4" />
-              <p className="text-secondary-600">没有找到匹配的测试用例</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-secondary-100">
-              {filteredTestCases.map((testCase) => (
-                <div key={testCase.id} className="p-6 hover:bg-secondary-50 transition-colors">
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-                    <div className="flex-1">
-                      <div className="flex items-start space-x-4">
-                        <div className="flex-shrink-0">
-                          <div className="w-12 h-12 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-xl flex items-center justify-center">
-                            <span className="text-white font-bold text-sm">TC</span>
-                          </div>
-                        </div>
-                        
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center space-x-3 mb-2">
-                            <h3 className="text-lg font-semibold text-secondary-900 truncate">
-                              {testCase.title}
-                            </h3>
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(testCase.priority)}`}>
-                              {testCase.priority}
-                            </span>
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(testCase.status)}`}>
-                              {testCase.status}
-                            </span>
-                          </div>
-                          
-                          <p className="text-secondary-600 mb-3 line-clamp-2">
-                            {testCase.description}
-                          </p>
-                          
-                          <div className="flex flex-wrap items-center space-x-4 text-sm text-secondary-500">
-                            <div className="flex items-center space-x-1">
-                              <Tag className="w-4 h-4" />
-                              <span>{testCase.category}</span>
-                            </div>
-                            <div className="flex items-center space-x-1">
-                              <Users className="w-4 h-4" />
-                              <span>{testCase.createdBy}</span>
-                            </div>
-                            <div className="flex items-center space-x-1">
-                              <Calendar className="w-4 h-4" />
-                              <span>{formatDate(testCase.updatedAt)}</span>
-                            </div>
-                            {testCase.assignedTo && (
-                              <div className="flex items-center space-x-1">
-                                <Users className="w-4 h-4" />
-                                <span>分配给: {testCase.assignedTo}</span>
-                              </div>
-                            )}
-                            {testCase.lastExecuted && (
-                              <div className="flex items-center space-x-1">
-                                <Clock className="w-4 h-4" />
-                                <span>最后执行: {formatDate(testCase.lastExecuted)}</span>
-                              </div>
-                            )}
-                          </div>
-                          
-                          <div className="flex flex-wrap gap-2 mt-3">
-                            {testCase.tags.map(tag => (
-                              <span key={tag} className="px-2 py-1 bg-secondary-100 text-secondary-700 rounded-md text-xs">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    
+        <div className="space-y-4">
+          {filteredTestCases.map((testCase) => (
+            <div key={testCase.id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 border border-secondary-200 shadow-sm">
+              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xl font-bold text-secondary-900">{testCase.title}</h3>
                     <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handleExecuteTestCase(testCase.id)}
-                        className="bg-success-500 text-white px-4 py-2 rounded-lg hover:bg-success-600 transition-colors flex items-center space-x-2"
-                      >
-                        <Play className="w-4 h-4" />
-                        <span>执行</span>
-                      </button>
-                      
-                      <button
-                        onClick={() => setEditingTestCase(testCase)}
-                        className="bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors flex items-center space-x-2"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                        <span>编辑</span>
-                      </button>
-                      
-                      <button
-                        onClick={() => handleDeleteTestCase(testCase.id)}
-                        className="bg-danger-500 text-white px-4 py-2 rounded-lg hover:bg-danger-600 transition-colors flex items-center space-x-2"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        <span>删除</span>
-                      </button>
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${getPriorityColor(testCase.priority)}`}>
+                        {testCase.priority === 'critical' ? '严重' :
+                         testCase.priority === 'high' ? '高' :
+                         testCase.priority === 'medium' ? '中' : '低'}
+                      </span>
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(testCase.status)}`}>
+                        {testCase.status === 'active' ? '活跃' :
+                         testCase.status === 'completed' ? '已完成' :
+                         testCase.status === 'draft' ? '草稿' : '已归档'}
+                      </span>
                     </div>
                   </div>
                   
-                  {/* 执行统计 */}
-                  {testCase.executionCount > 0 && (
+                  <p className="text-secondary-600 mb-4">{testCase.description}</p>
+                  
+                  <div className="flex flex-wrap items-center gap-3 mb-4">
+                    <div className="flex items-center space-x-1 text-sm text-secondary-600">
+                      <Tag className="w-4 h-4" />
+                      <span>{testCase.category}</span>
+                    </div>
+                    <div className="flex items-center space-x-1 text-sm text-secondary-600">
+                      <Users className="w-4 h-4" />
+                      <span>{testCase.assignedTo || '未分配'}</span>
+                    </div>
+                    <div className="flex items-center space-x-1 text-sm text-secondary-600">
+                      <Calendar className="w-4 h-4" />
+                      <span>{testCase.createdAt ? formatDate(testCase.createdAt) : '未知日期'}</span>
+                    </div>
+                    {testCase.lastExecuted && (
+                      <div className="flex items-center space-x-1 text-sm text-secondary-600">
+                        <Clock className="w-4 h-4" />
+                        <span>最后执行: {testCase.lastExecuted ? formatDate(testCase.lastExecuted) : '从未执行'}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* 标签 */}
+                  {testCase.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {testCase.tags.map((tag, index) => (
+                        <span key={index} className="px-2 py-1 bg-secondary-100 text-secondary-700 rounded text-sm">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* 执行历史 */}
+                  {testCase.testResults && testCase.testResults.length > 0 && (
                     <div className="mt-4 pt-4 border-t border-secondary-100">
-                      <div className="flex items-center justify-between text-sm">
-                        <div className="flex items-center space-x-4">
-                          <span className="text-secondary-600">执行次数: {testCase.executionCount}</span>
-                          <span className={`${
-                            testCase.successRate >= 90 ? 'text-success-600' :
-                            testCase.successRate >= 80 ? 'text-warning-600' : 'text-danger-600'
-                          }`}>
-                            成功率: {testCase.successRate}%
-                          </span>
-                        </div>
-                        <div className="w-32 bg-secondary-200 rounded-full h-2">
-                          <div 
-                            className={`h-2 rounded-full ${
-                              testCase.successRate >= 90 ? 'bg-success-500' :
-                              testCase.successRate >= 80 ? 'bg-warning-500' : 'bg-danger-500'
-                            }`}
-                            style={{ width: `${testCase.successRate}%` }}
-                          />
-                        </div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-secondary-700">执行历史</span>
+                        <span className="text-sm text-secondary-600">
+                          执行次数: {testCase.executionCount} | 
+                          成功率: {testCase.successRate}%
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {testCase.testResults.slice(-3).map((result, index) => (
+                          <div key={index} className="flex items-center justify-between text-sm">
+                            <div className="flex items-center space-x-2">
+                              {getResultIcon(result.result)}
+                              <span className={`px-2 py-1 rounded ${getResultColor(result.result)}`}>
+                                {result.result === 'passed' ? '通过' : 
+                                 result.result === 'failed' ? '失败' : 
+                                 result.result === 'blocked' ? '阻塞' : '跳过'}
+                              </span>
+                              <span className="text-secondary-600">
+                                {result.executedBy} - {new Date(result.executedAt).toLocaleDateString('zh-CN')}
+                              </span>
+                            </div>
+                            {result.notes && (
+                              <span className="text-secondary-500 truncate max-w-xs" title={result.notes}>
+                                {result.notes}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="w-full bg-secondary-200 rounded-full h-2 mt-2">
+                        <div 
+                          className={`h-2 rounded-full ${
+                            testCase.successRate >= 90 ? 'bg-success-500' :
+                            testCase.successRate >= 80 ? 'bg-warning-500' : 'bg-danger-500'
+                          }`}
+                          style={{ width: `${testCase.successRate}%` }}
+                        />
                       </div>
                     </div>
                   )}
                 </div>
-              ))}
+                
+                <div className="flex items-center space-x-2 mt-4 lg:mt-0 lg:ml-4">
+                  <button
+                    onClick={() => handleExecuteTestCase(testCase)}
+                    className="bg-success-500 text-white px-4 py-2 rounded-lg hover:bg-success-600 transition-colors flex items-center space-x-2"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>执行</span>
+                  </button>
+                  <button className="p-2 text-secondary-600 hover:text-secondary-900 transition-colors">
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button 
+                    onClick={() => handleDeleteTestCase(testCase.id)}
+                    className="p-2 text-secondary-600 hover:text-danger-600 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          
+          {filteredTestCases.length === 0 && !isLoading && (
+            <div className="text-center py-12">
+              <div className="w-16 h-16 bg-secondary-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Search className="w-8 h-8 text-secondary-400" />
+              </div>
+              <p className="text-secondary-600">没有找到匹配的测试用例</p>
             </div>
           )}
         </div>
+      </div>
 
-        {/* 分页信息 */}
-        <div className="flex items-center justify-between mt-6 text-sm text-secondary-600">
-          <div>
-            显示 {filteredTestCases.length} 个测试用例中的 {Math.min(filteredTestCases.length, 20)} 个
-          </div>
-          <div className="flex items-center space-x-4">
-            <button className="flex items-center space-x-2 text-primary-600 hover:text-primary-700">
-              <Download className="w-4 h-4" />
-              <span>导出</span>
-            </button>
-            <button className="flex items-center space-x-2 text-primary-600 hover:text-primary-700">
-              <Upload className="w-4 h-4" />
-              <span>导入</span>
-            </button>
+      {/* 执行测试用例模态框 */}
+      {showExecuteModal && executingTestCase && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-bold text-secondary-900 mb-4">
+              执行测试用例：{executingTestCase.title}
+            </h3>
+            
+            <div className="space-y-4">
+              {/* 测试步骤 */}
+              <div>
+                <h4 className="font-medium text-secondary-700 mb-2">测试步骤：</h4>
+                <ol className="list-decimal list-inside space-y-1 text-sm text-secondary-600">
+                  {executingTestCase.steps.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+              
+              {/* 预期结果 */}
+              <div>
+                <h4 className="font-medium text-secondary-700 mb-2">预期结果：</h4>
+                <p className="text-sm text-secondary-600">{executingTestCase.expectedResult}</p>
+              </div>
+              
+              {/* 执行结果选择 */}
+              <div>
+                <h4 className="font-medium text-secondary-700 mb-2">执行结果：</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setExecuteResult('passed')}
+                    className={`p-3 rounded-lg border-2 transition-all ${
+                      executeResult === 'passed' 
+                        ? 'border-success-500 bg-success-50 text-success-700' 
+                        : 'border-secondary-300 text-secondary-600'
+                    }`}
+                  >
+                    <CheckSquare className="w-5 h-5 mx-auto mb-1" />
+                    <span className="text-sm font-medium">通过</span>
+                  </button>
+                  <button
+                    onClick={() => setExecuteResult('failed')}
+                    className={`p-3 rounded-lg border-2 transition-all ${
+                      executeResult === 'failed' 
+                        ? 'border-danger-500 bg-danger-50 text-danger-700' 
+                        : 'border-secondary-300 text-secondary-600'
+                    }`}
+                  >
+                    <XCircle className="w-5 h-5 mx-auto mb-1" />
+                    <span className="text-sm font-medium">失败</span>
+                  </button>
+                  <button
+                    onClick={() => setExecuteResult('blocked')}
+                    className={`p-3 rounded-lg border-2 transition-all ${
+                      executeResult === 'blocked' 
+                        ? 'border-warning-500 bg-warning-50 text-warning-700' 
+                        : 'border-secondary-300 text-secondary-600'
+                    }`}
+                  >
+                    <AlertCircle className="w-5 h-5 mx-auto mb-1" />
+                    <span className="text-sm font-medium">阻塞</span>
+                  </button>
+                  <button
+                    onClick={() => setExecuteResult('skipped')}
+                    className={`p-3 rounded-lg border-2 transition-all ${
+                      executeResult === 'skipped' 
+                        ? 'border-secondary-500 bg-secondary-50 text-secondary-700' 
+                        : 'border-secondary-300 text-secondary-600'
+                    }`}
+                  >
+                    <Clock className="w-5 h-5 mx-auto mb-1" />
+                    <span className="text-sm font-medium">跳过</span>
+                  </button>
+                </div>
+              </div>
+              
+              {/* 执行备注 */}
+              <div>
+                <h4 className="font-medium text-secondary-700 mb-2">执行备注：</h4>
+                <textarea
+                  value={executeNotes}
+                  onChange={(e) => setExecuteNotes(e.target.value)}
+                  placeholder="请输入执行过程中的备注信息..."
+                  className="w-full p-3 border border-secondary-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  rows={3}
+                />
+              </div>
+            </div>
+            
+            <div className="flex space-x-3 mt-6">
+              <button
+                onClick={() => {
+                  setShowExecuteModal(false)
+                  setExecutingTestCase(null)
+                  setExecuteResult('passed')
+                  setExecuteNotes('')
+                }}
+                className="flex-1 px-4 py-2 border border-secondary-300 text-secondary-700 rounded-lg hover:bg-secondary-50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={submitTestResult}
+                className="flex-1 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+              >
+                提交结果
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

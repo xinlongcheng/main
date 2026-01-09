@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, ArrowLeft, Gamepad2, CheckCircle } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
 
 const ForgotPassword: React.FC = () => {
@@ -9,6 +10,7 @@ const ForgotPassword: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   
+  const { forgotPassword } = useAuth()
   const navigate = useNavigate()
 
   const validateEmail = (): boolean => {
@@ -33,11 +35,10 @@ const ForgotPassword: React.FC = () => {
     
     setIsLoading(true)
     try {
-      // 模拟发送重置密码邮件
-      await new Promise(resolve => setTimeout(resolve, 2000))
+      await forgotPassword(email)
       setIsSubmitted(true)
     } catch (error: any) {
-      setError('发送失败，请稍后重试')
+      setError(error.message || '发送失败，请稍后重试')
     } finally {
       setIsLoading(false)
     }

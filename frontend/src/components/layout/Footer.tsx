@@ -8,7 +8,7 @@ const Footer: React.FC = () => {
   const footerLinks = {
     product: [
       { name: '测试用例管理', href: '/test-cases' },
-      { name: '游戏中心', href: '/game-center' },
+      { name: '电商中心', href: '/ecommerce' },
       { name: '排行榜', href: '/leaderboard' },
       { name: '仪表板', href: '/' },
     ],
@@ -41,8 +41,8 @@ const Footer: React.FC = () => {
             </Link>
             
             <p className="text-secondary-600 mb-6 max-w-md">
-              一个现代化的游戏化测试用例管理平台，将枯燥的测试工作转化为有趣的游戏体验，
-              提升测试效率和质量。
+              一个现代化的商城化测试用例管理平台，将枯燥的测试工作转化为有趣的电商体验，
+              让测试管理像购物一样简单直观。
             </p>
             
             <div className="flex items-center space-x-4">

@@ -5,7 +5,7 @@ interface User {
   id: string
   email: string
   username: string
-  role: 'user' | 'admin'
+  role: 'user' | 'admin' | 'buyer'
   avatar?: string
   lastLogin?: string
   createdAt?: string
@@ -24,8 +24,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-// API基础配置
-const API_BASE_URL = '/api'
+// API基础配置 - 支持环境变量
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
 axios.defaults.baseURL = API_BASE_URL
 
@@ -72,9 +72,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   useEffect(() => {
     const initializeAuth = async () => {
       const savedToken = localStorage.getItem('token')
-      const savedUser = localStorage.getItem('user')
 
-      if (savedToken && savedUser) {
+      if (savedToken) {
         try {
           // 验证令牌有效性
           const response = await axios.get('/auth/verify')

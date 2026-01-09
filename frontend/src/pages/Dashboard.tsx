@@ -9,7 +9,9 @@ import {
   AlertTriangle,
   Star,
   Zap,
-  Clock
+  Clock,
+  ShoppingCart,
+  Package
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -121,18 +123,18 @@ const Dashboard: React.FC = () => {
       bgColor: 'bg-blue-50'
     },
     {
-      title: '游戏中心',
-      description: '开始新的测试游戏',
-      icon: Gamepad2,
-      link: '/game-center',
+      title: '电商中心',
+      description: '浏览商品和管理订单',
+      icon: ShoppingCart,
+      link: '/ecommerce',
       color: 'from-purple-500 to-pink-500',
       bgColor: 'bg-purple-50'
     },
     {
-      title: '排行榜',
-      description: '查看玩家排名',
-      icon: Trophy,
-      link: '/leaderboard',
+      title: '订单管理',
+      description: '查看和处理订单',
+      icon: Package,
+      link: '/ecommerce/orders',
       color: 'from-orange-500 to-red-500',
       bgColor: 'bg-orange-50'
     },

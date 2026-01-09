@@ -210,7 +210,8 @@ const Profile: React.FC = () => {
     return `${hours}小时${mins}分钟`
   }
 
-  const formatDate = (date: Date) => {
+  const formatDate = (date: Date | undefined | null) => {
+    if (!date) return '未知日期'
     return date.toLocaleDateString('zh-CN')
   }
 

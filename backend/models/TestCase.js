@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose from 'mongoose'
 
 const testCaseSchema = new mongoose.Schema({
   title: {
@@ -11,15 +11,13 @@ const testCaseSchema = new mongoose.Schema({
     required: true
   },
   steps: [{
-    step: {
-      type: String,
-      required: true
-    },
-    expectedResult: {
-      type: String,
-      required: true
-    }
+    type: String,
+    required: true
   }],
+  expectedResult: {
+    type: String,
+    required: true
+  },
   priority: {
     type: String,
     enum: ['low', 'medium', 'high', 'critical'],
@@ -27,7 +25,7 @@ const testCaseSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['draft', 'active', 'inactive', 'archived'],
+    enum: ['draft', 'active', 'completed', 'archived'],
     default: 'draft'
   },
   category: {
@@ -38,37 +36,38 @@ const testCaseSchema = new mongoose.Schema({
     type: String
   }],
   createdBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: true
   },
   assignedTo: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    type: String
   },
-  estimatedTime: {
-    type: Number, // 分钟
+  executionCount: {
+    type: Number,
     default: 0
   },
-  actualTime: {
-    type: Number, // 分钟
+  successRate: {
+    type: Number,
     default: 0
+  },
+  lastExecuted: {
+    type: Date
   },
   testResults: [{
     executedBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      type: String,
+      required: true
     },
     result: {
       type: String,
-      enum: ['passed', 'failed', 'blocked', 'skipped']
+      enum: ['passed', 'failed', 'blocked', 'skipped'],
+      required: true
     },
     notes: String,
     executedAt: {
       type: Date,
       default: Date.now
-    },
-    attachments: [String]
+    }
   }],
   createdAt: {
     type: Date,
@@ -78,12 +77,12 @@ const testCaseSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
-});
+})
 
 // 更新时自动更新updatedAt字段
 testCaseSchema.pre('save', function(next) {
-  this.updatedAt = Date.now();
-  next();
-});
+  this.updatedAt = Date.now()
+  next()
+})
 
-export default mongoose.model('TestCase', testCaseSchema);
+export default mongoose.model('TestCase', testCaseSchema)

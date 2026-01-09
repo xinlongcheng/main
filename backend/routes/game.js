@@ -7,7 +7,7 @@ import User from '../models/User.js';
 const router = express.Router();
 
 // 中间件：验证用户权限
-const requireAuth = async (req, res, next) => {
+export const requireAuth = async (req, res, next) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     if (!token) {

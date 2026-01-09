@@ -170,7 +170,7 @@ body {
   }
 }
 
-/* 游戏化元素 */
+/* 商城化元素 */
 .game-card {
   @apply relative overflow-hidden bg-gradient-to-br from-primary-50 to-secondary-50 border-2 border-primary-200 rounded-2xl shadow-lg;
 }
