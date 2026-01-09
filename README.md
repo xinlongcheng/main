@@ -79,6 +79,8 @@ npm run dev
 5. 访问应用
 - 前端: http://localhost:3000
 - 后端API: http://localhost:5000
+- 外网：https://test-case-backend.zeabur.app
+- 部署在Zeabur
 
 ## 项目结构
 
